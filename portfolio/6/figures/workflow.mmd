@@ -1,0 +1,48 @@
+%% Modeling workflow for Portfolio 6, using the step names of Figure 1 in Module 20
+%% (Gelman et al., Bayesian Workflow, Fig. 2.1). One row per model version.
+%% Render: npx -y @mermaid-js/mermaid-cli -i figures/workflow.mmd -o figures/workflow.pdf --pdfFit
+flowchart TD
+
+  subgraph M1["Model 1: complete pooling (rating only)"]
+    direction LR
+    A1["Pick an initial model"] --> B1["Prior predictive check<br/>narrow priors on α, β<br/>provisionally accepted"]
+    B1 --> C1["Fit the model and diagnose convergence<br/>Model converges"]
+    C1 --> D1["Posterior predictive check<br/>59 of 135 families outside 90% interval"]
+    D1 --> E1["Fit to data is problematic"]
+  end
+
+  subgraph M2["Model 2: hierarchical opening effects (non-centered)"]
+    direction LR
+    A2["Prior on τ<br/>argued from effect sizes"] --> C2["Fit the model and diagnose convergence<br/>converges, but ESS of α ≈ 260<br/>and slow warmup (α–u ridge)"]
+    C2 --> E2["Diagnose & address<br/>computational issues"]
+  end
+
+  subgraph M3["Model 3: same model, centered"]
+    direction LR
+    C3["Fit the model and diagnose convergence<br/>Computation improved<br/>ESS of α ≈ 3,300, same posterior"] --> D3["Posterior predictive check<br/>1 of 135 families outside<br/>per-game spread too small"]
+    D3 --> E3["Relationship to scientific goals<br/>question is 'given rating', but one<br/>rating slope is assumed for all openings"]
+  end
+
+  subgraph M4["Model 4 (final): opening-specific rating slopes"]
+    direction LR
+    B4["Prior predictive check<br/>τ_β ~ Normal⁺(0, 0.25)<br/>provisionally accepted"] --> C4["Fit the model and diagnose convergence<br/>Model converges"]
+    C4 --> D4["Posterior predictive check<br/>1 of 87 family × rating cells outside (was 8)<br/>Cross validation: LOO favors Model 4"]
+    D4 --> E4["Model is provisionally accepted"]
+    E4 --> F4["Using the model<br/>P(blunder | opening, rating)<br/>with 90% intervals"]
+  end
+
+  E1 -- "Modify the model:<br/>Enrich/expand the model<br/>(add an effect per opening)" --> A2
+  E2 -- "Reparametrize<br/>(center the opening levels)" --> C3
+  E3 -- "Modify the model:<br/>Enrich/expand the model<br/>(a rating slope per opening)" --> B4
+
+  classDef start fill:#ccf5cc,stroke:#333
+  classDef ok fill:#ffff99,stroke:#333
+  classDef problem fill:#f5b8f5,stroke:#333
+  classDef goal fill:#fcd9b0,stroke:#333
+  classDef neutral fill:#f2f2f2,stroke:#333
+
+  class A1 start
+  class B1,C1,C3,D3,B4,C4,D4,E4 ok
+  class D1,E1,C2,E2 problem
+  class E3,F4 goal
+  class A2 neutral
