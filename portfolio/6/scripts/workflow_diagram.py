@@ -19,11 +19,11 @@ GREEN, YELLOW, PINK, BLUE, ORANGE, GRAY = '#ccf5cc', '#ffff99', '#f5b8f5', '#c6f
 
 COL_X = [0.9, 3.3, 5.7, 8.1, 10.75]          # column centers
 COL_W = [2.0, 2.2, 2.2, 2.2, 2.7]            # column widths
-ROW_Y = [6.6, 4.8, 3.0, 1.2]                 # row centers
+ROW_Y = [8.4, 6.6, 4.8, 3.0, 1.2]            # row centers
 BOX_H = 1.2
 
-fig, ax = plt.subplots(figsize=(12.5, 7.6))
-ax.set(xlim=(-0.3, 12.3), ylim=(-0.4, 8.2))
+fig, ax = plt.subplots(figsize=(12.5, 9.4))
+ax.set(xlim=(-0.3, 12.3), ylim=(-0.4, 10.0))
 ax.axis('off')
 
 
@@ -49,8 +49,8 @@ def right_arrows(row):
 headers = ['Model', 'Prior predictive check', 'Fit the model and\ndiagnose convergence',
            'Visualize and check\na fitted model', 'Decision']
 for c, h in enumerate(headers):
-    ax.text(COL_X[c], 7.65, h, ha='center', va='center', fontsize=9, fontweight='bold', linespacing=1.2)
-ax.plot([-0.2, 12.2], [7.3, 7.3], color='gray', linewidth=0.6)
+    ax.text(COL_X[c], 9.45, h, ha='center', va='center', fontsize=9, fontweight='bold', linespacing=1.2)
+ax.plot([-0.2, 12.2], [9.1, 9.1], color='gray', linewidth=0.6)
 
 # Model 1: complete pooling
 box(0, 0, 'Pick an initial model\n\nModel 1:\ncomplete pooling\n(rating only)', GREEN, fontsize=8)
@@ -77,15 +77,23 @@ box(4, 2, 'Relationship to scientific goals:\nquestion is "given rating," but\no
 right_arrows(2)
 
 # Model 4: opening-specific rating slopes
-box(0, 3, 'Model 4 (final):\nopening-specific\nrating slopes', BLUE, bold=True)
+box(0, 3, 'Model 4:\nopening-specific\nrating slopes', BLUE)
 box(1, 3, 'Half-normal priors\non $\\tau_\\beta$ compared\n→ Normal⁺(0, 0.25)\nprovisionally accepted', YELLOW)
 box(2, 3, 'Model converges\n(no divergences,\n$\\hat{R}$ ≤ 1.011, ESS ≥ 500)', YELLOW)
-box(3, 3, 'Posterior predictive check:\n1 of 87 family × rating cells\noutside (was 8). Cross\nvalidation: LOO favors Model 4', YELLOW)
-box(4, 3, 'Model is provisionally\naccepted → Using the model:\nP(blunder | opening, rating)\nwith 90% intervals', ORANGE)
+box(3, 3, 'Rating check: 1 of 87 cells\noutside (was 8); LOO favors\nModel 4. Color check: 14 of\n58 family × color cells outside', PINK, fontsize=7.8)
+box(4, 3, 'Fit to data is problematic\n→ Modify the model:\nEnrich/expand the model\n(a color effect per opening)', PINK)
 right_arrows(3)
 
+# Model 5: opening-specific color effects
+box(0, 4, 'Model 5 (final):\nopening-specific\ncolor effects', BLUE, bold=True)
+box(1, 4, 'Half-normal priors\non $\\tau_\\gamma$ compared\n→ Normal⁺(0, 0.25)\nprovisionally accepted', YELLOW)
+box(2, 4, 'Model converges\n(no divergences,\n$\\hat{R}$ ≤ 1.013, ESS ≥ 370)', YELLOW)
+box(3, 4, 'Posterior predictive check:\n0 of 58 family × color cells\noutside (was 14); other\nchecks unchanged', YELLOW)
+box(4, 4, 'Model is provisionally\naccepted → Using the model:\nP(blunder | opening,\nrating, color)', ORANGE)
+right_arrows(4)
+
 # Arrows from each decision to the next model ("Modify the model" loops)
-for r in range(3):
+for r in range(4):
     x_dec = COL_X[4]
     y_top = ROW_Y[r] - BOX_H / 2
     y_mid = (ROW_Y[r] + ROW_Y[r + 1]) / 2

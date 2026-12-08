@@ -5,14 +5,39 @@
 \usepackage{url}
 \usepackage[numbers]{natbib}
 \usepackage{amsmath}
+
 \usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
 \title{Portfolio 6: Which Chess Openings Lead to More Blunders?}
 \author{Michael Robinette}
 \date{December 2026}
 
-% Brief: write as a paper's Methods section + short Results/Discussion, for a reader
-% who knows the course content but has not seen the code or data.
-% Submit as hw6_robinette.pdf; code as hw6_robinette_code.zip (no data/results files).
+% 1. Every move is a weighted coin flip.
+% y_g ~ Binomial(n_g, p_g)
+% Each time a player makes a move in a live position, there's some chance p that it's a blunder. Over n moves, we count how many blunders came up, like flipping a lopsided coin n times and counting heads.
+
+% 2. That chance depends on three things.
+% p_g = logit⁻¹(θ_j + β_j·rating + γ_j·color)
+% Each opening has three dials:
+% - θ_j, the baseline: how blunder-prone this opening is for an average player.
+% - β_j, the rating dial: how much stronger players improve in this opening.
+% - γ_j, the color dial: whether White or Black has the harder time.
+
+% The logit⁻¹ just converts the combined score into a probability between 0% and 100%.
+
+% 3. Openings are related to each other.
+% θ_j ~ Normal(α, τ), and the same pattern for β_j and γ_j
+% This is the key Bayesian idea. We don't treat each opening as a stranger. They're all variations on "chess openings," so each opening's dials are assumed to sit near a typical value (α, β, γ), with some spread between openings (τ, τ_β, τ_γ).
+
+% This matters for rare openings. With only 20 games, an opening's raw blunder rate is mostly luck, so the model borrows strength from all the other openings and pulls its estimate toward typical. Popular openings with thousands of games keep estimates close to their own data. A teacher estimating a new student's ability works the same way: they start from what's typical and adjust as evidence comes in.
+
+% 4. Sensible starting assumptions.
+% α ~ Normal(−2, 0.5) and the other priors
+% Before seeing any data, we state reasonable ranges: blunders happen on roughly 5–27% of moves, not 90%, and openings differ, but not wildly. These are the priors. With this much data, the data override them wherever the evidence is strong.
+
+% 5. The output is a range of probabilities, not a single number.
+% The model gives thousands of plausible settings for every dial. Running each one through step 2 gives, for example: "A 1500-rated player in the King's Gambit Accepted blunders on about 15% of moves as Black (between 14% and 17%) and about 13% as White." The range is the honest uncertainty, and it's wider for rare openings.
+
+% In one sentence: each move is a coin flip whose odds depend on the opening, the player's rating and their color, and openings share information so that rare ones get sensible estimates instead of noisy ones.
 
 \begin{document}
 
@@ -22,18 +47,21 @@
 \section*{1. Data and Question}
 % Brief: state the question; dataset, origin (citation), observational unit,
 % how observations were collected; variables used and the work to prepare them.
-\paragraph{Question.}
-\textbf{Which opening families lead to more blunders in online blitz, once we account
-for the rating of the players who choose them?} When learning the game of chess, the conventional wisdom around opening play is to develop pieces, occupy the center, and get the king to safety, often by castling. So when developing an opening repertoire, novice players are taught to select openings that abide by these principles. This research lets us ask whether some openings are associated with more blunders than others, once we account for who plays them. Two things make this harder than comparing raw blunder rates: weaker players favor some openings over others, and some openings are played thousands of times while others appear in only one or two games.
+Chess is undoubtedly one of the most recognizable games in the world. Even the United Nations recognizes chess's cultural and educational impact. According to their numbers, 605 million adults play chess regularly \citep{unchessday}. They also give a nod to what has drawn in the scientific community in pointing out that mathematically there are more possible games of chess than there are atoms in the observable universe. Indeed, as De Marzo and Servedio note, chess has captured the attention of the scientific community since the research of C.E. Shannon \citep{demarzo2023chess}, who estimated the number of possible games to be around $10^{120}$. The quality of these games is determined in part by the opening sequence. Specifically, the sequence of theoretically sound opening moves is known as Chess Opening Theory. Mastering Opening Theory typically requires a deep knowledge of chess that is beyond the capabilities of most amateurs, but the conventional wisdom around opening play is to develop pieces, occupy the center, and get the king to safety, often by castling. So when building an opening repertoire, amateurs are taught to choose openings that follow these principles. But an opening is only as good as the player's ability to play it without a serious mistake, or blunder, which leads to our question:
 
-\paragraph{Data.}
-The data come from the Lichess open database \citep{lichess}, which contains 100,023,791 rated standard games from March 2021. We extract the first 20,000 rated 5+0 blitz games (five minutes per player, no increment) that ended normally or on time and that a player sent for computer analysis, so that every move has an engine evaluation. Only about 9\% of games are analyzed, which is a selection we return to in the discussion. We chose 5+0 over 3+0 because fewer of its blunders come from time scrambles. We also drop 237 games in which a player used Lichess's ``berserk'' option, which halves their starting clock, leaving 19,763 games. For each move, we record the game ID, both players' ratings, the opening, and the engine evaluation before and after the player's move.
+\begin{quote}
+\emph{How likely is it that a chess player will blunder when they play a particular opening given their rating and the color of their pieces?}
+\end{quote}
 
-\paragraph{Scoring moves.}
+Two things make this harder than comparing raw blunder rates: weaker players favor some openings over others, and some openings are played thousands of times while others appear in only one or two games. To answer it, we use the Lichess open database \citep{lichess}, which contains 100,023,791 rated standard games from March 2021.We extract the first 20,000 rated 5+0 blitz games (five minutes per player, no increment) that ended normally or on time and that a player sent for computer analysis, so that every move has an engine evaluation. Only about 9\% of games are analyzed, which is a selection we return to in the discussion. We dropped 237 games in which a player used Lichess's ``berserk'' option, which halves their starting clock, leaving 19,763 games. For each move, we record the game ID, both players' ratings, the opening, and the engine evaluation before and after the player's move.
+
 The move annotations stored in the 2021 file follow an older rule, so we score blunders using the exact calculation that Lichess uses today \citep{lila}. An engine evaluation of $c$ centipawns (capped at $\pm 1000$) is converted to a win probability $W(c) = 1/(1 + e^{-0.00368\,c})$, and a move is considered a blunder if it lowers the player's win probability by at least 15 percentage points. Lichess states this threshold as 0.3, but on a $[-1, 1]$ ``winning chances'' scale equal to $2W - 1$, so 0.3 there is 15 percentage points of win probability, not 30. We only count moves played while the game is still in the balance (engine evaluation within $\pm 3$ pawns), which we call live moves, since in decided positions even a bad move barely changes the win probability.
 
-\paragraph{Observational unit and variables.}
-Lastly, we group games by opening family (e.g. Sicilian Defense as opposed to Sicilian Defense: Najdorf Variation), which gives 135 families with a median of 19 games each; 45 families have fewer than 10 games. The observational unit is a game $g$, summarized by the number of live moves $n_g$ played by both players, the number $y_g$ of those moves that were blunders, its opening family, and the average rating $r_g$ of the two players, which we standardize (mean 1449, standard deviation 364). This mirrors the rats data \citep{gelman2013bda}, with opening families in place of experiments and live moves in place of rats.
+Lastly, we group games by opening family (e.g. Sicilian Defense as opposed to Sicilian Defense: Najdorf Variation), which gives 135 families with a median of 19 games each; 45 families have fewer than 10 games.
+
+The observational unit is one player's side of one game, which we call a player-game $g$. Each player-game is summarized by the number of live moves $n_g$ that player made, the number $y_g$ of those moves that were blunders, the game's opening family, and the player's rating $r_g$, which we standardize (mean 1449, standard deviation 369). Each game therefore contributes two player-games, one for each player.
+
+% This mirrors the rats data, with opening families in place of experiments and live moves in place of rats.
 
 Figure~\ref{fig:eda} shows the two problems that shape our methods. In panel (a), the blunder rates of small families range from about 5\% to 56\%, while large families stay close to the overall rate, so the raw rates of small families are mostly noise. In panel (b), families played by weaker players blunder more, so part of what looks like an opening effect is really a rating effect.
 
@@ -48,53 +76,31 @@ Figure~\ref{fig:eda} shows the two problems that shape our methods. In panel (a)
 % =====================================================================
 \section*{2. Methods}
 
-The final model was reached in four iterations of the Bayesian workflow (Figure~\ref{fig:workflow}).
-A complete-pooling model (Model 1) could not reproduce the blunder rates of individual openings,
-so we added a hierarchical effect for each opening (Model 2). Its non-centered parametrization
-sampled slowly, so we reparametrized it (Model 3) and got the same posterior with about ten times
-the effective sample size. Model 3 fit the data, but it assumed that rating has the same effect
-for every opening, which is exactly what our question asks about. The final model (Model 4) lets
-the rating slope vary by opening. All four versions are in the accompanying notebook; the
-sections below describe Model 4 only.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{figures/workflow.pdf}
-\caption{\textbf{Modeling workflow.} Each row is one model version; columns follow the steps of
-the Bayesian workflow (Module 20, after Gelman et al.). Arrows show how each model was modified
-in response to the previous one.}
-\label{fig:workflow}
-\end{figure}
-
 \subsection*{2a. Model Description}
-% Brief: brief description, full final model in sampling notation, parameters,
-% important assumptions, prior motivation.
+In the final model, we estimate, for each opening family $j$, a blunder intercept $\theta_j$, a rating slope $\beta_j$, and a color effect $\gamma_j$, together with their population means ($\alpha$, $\beta$, $\gamma$) and spreads ($\tau$, $\tau_\beta$, $\tau_\gamma$). Our question is answered by the blunder probability $\mathrm{logit}^{-1}(\theta_j + \beta_j r + \gamma_j c)$ that these imply for a player of rating $r$ and color $c$.
 
-TODO: brief description of the final model.
+\begin{align*}
+\alpha &\sim \mathrm{Normal}(-2,\ 0.5) && \text{log-odds of a blunder, typical opening} \\
+\beta &\sim \mathrm{Normal}(0,\ 0.5) && \text{rating slope, typical opening} \\
+\tau &\sim \mathrm{Normal}^+(0,\ 0.5) && \text{how much openings differ in blunder rate} \\
+\gamma &\sim \mathrm{Normal}(0,\ 0.5) && \text{White minus Black log-odds, typical opening} \\
+\tau_\beta &\sim \mathrm{Normal}^+(0,\ 0.25) && \text{how much openings differ in their rating effect} \\
+\tau_\gamma &\sim \mathrm{Normal}^+(0,\ 0.25) && \text{how much openings differ in their color effect} \\[6pt]
+\theta_j &\sim \mathrm{Normal}(\alpha,\ \tau) && \text{level of opening } j = 1, \dots, 135 \\
+\beta_j &\sim \mathrm{Normal}(\beta,\ \tau_\beta) && \text{rating slope of opening } j \\
+\gamma_j &\sim \mathrm{Normal}(\gamma,\ \tau_\gamma) && \text{color effect of opening } j \\[6pt]
+p_g &= \mathrm{logit}^{-1}(\theta_{j[g]} + \beta_{j[g]}\, r_g + \gamma_{j[g]}\, c_g) && \text{blunder probability in player-game } g \\
+y_g &\sim \mathrm{Binomial}(n_g,\ p_g) && \text{blunders in } n_g \text{ live moves}
+\end{align*}
 
-% Fill in once the final model is settled (Model 2 shown; add game-level term if Model 3 is final).
-$$Y_g \mid p_g \sim \mathrm{Binomial}(n_g, p_g)$$
-$$\mathrm{logit}(p_g) = \alpha + \beta\, r_g + u_{j[g]}$$
-$$u_j \mid \tau \sim \mathrm{Normal}(0, \tau), \qquad j = 1, \dots, 135$$
-$$\alpha \sim \mathrm{Normal}(-2, 0.5), \qquad \beta \sim \mathrm{Normal}(0, 0.5), \qquad \tau \sim \mathrm{Normal}^+(0, \text{TODO})$$
-
-\paragraph{Parameters.}
-% alpha: log-odds of a blunder, average rating, typical opening (~11%).
-% beta: change in log-odds per SD (364 points) of rating.
-% u_j: opening effect; tau: spread of opening effects (tau = 0 recovers complete pooling).
-TODO
-
-\paragraph{Assumptions and priors.}
-% Independence of moves within a game (and how the final model relaxes it, if Model 3).
-% Monotone rating effect. Prior predictive check: wide/medium/narrow (Table / Figure);
-% beta centered at 0 to let data choose the direction; hyperprior on tau.
-TODO
+Here $r_g$ is the player's standardized rating, $c_g = +\tfrac12$ if the player had White and $-\tfrac12$ if Black, and $j[g]$ is the opening family of player-game $g$.
 
 \begin{table}[H]
 \centering
 \begin{tabular}{lcc}
 \toprule
-Prior & Blunder rate, average rating (95\%) & Odds change per 364 points (95\%) \\
+ & Blunder rate at & Odds change per \\
+Prior on $\alpha$, $\beta$ & average rating (95\%) & 369 points (95\%) \\
 \midrule
 Wide: $\mathrm{Normal}(-2, 2)$, $\mathrm{Normal}(0, 2)$ & 0.3\% to 87\% & $\times 0.02$ to $\times 50$ \\
 Medium: $\mathrm{Normal}(-2, 1)$, $\mathrm{Normal}(0, 1)$ & 1.9\% to 49\% & $\times 0.14$ to $\times 7$ \\
@@ -104,80 +110,113 @@ Narrow: $\mathrm{Normal}(-2, 0.5)$, $\mathrm{Normal}(0, 0.5)$ & 4.8\% to 27\% & 
 \caption{Candidate priors for $\alpha$ and $\beta$, translated from log-odds into probabilities.}
 \label{tab:priors}
 \end{table}
+Estimating priors for $\alpha$ and $\beta$ well are crucial in that these choices flow through the entire model. In figure \ref{fig:prior_predictive}, we cast a wide net in comparing three different sets of priors with a fourth characterized by domain knowledge as a sanity check. Blunders are common but far from universal in blitz: across all our player-games, about one live move in nine is a blunder, so a sensible prior for $\alpha$ centers on $\mathrm{logit}(0.11) \approx -2$. For $\beta$, the expectation is that stronger players to blunder less, but we center its prior at zero and let the data determine the direction. The narrow prior keeps the blunder probability for an average-rated player between about 5\% and 27\% (95\% of the prior) while allowing either direction of the rating effect, so we adopt it: $\alpha \sim \mathrm{Normal}(-2, 0.5)$, $\beta \sim \mathrm{Normal}(0, 0.5)$.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/prior_predictive.png}
-\caption{\textbf{Prior predictive check.} TODO}
+\includegraphics[width=0.95\linewidth]{figures/prior_predictive_check.png}
+\caption{\textbf{Prior predictive check.} Four candidate priors. All center $\alpha$ at $-2$ (a 12\% blunder rate), and the first three center $\beta$ at 0, varying both standard deviations from wide to narrow. The fourth, a domain-knowledge prior, $\beta \sim \mathrm{Normal}(-0.5, 0.25)$, expects blunders to fall as rating rises and is shown as a sanity check.}
 \label{fig:prior_predictive}
 \end{figure}
 
-% Optional: one or two sentences on how we got here (Model 1 complete pooling ->
-% Model 2 hierarchical -> Model 3 game-level), since the brief asks for the final
-% model but the workflow is in the notebook.
+\subsection*{2b. Estimation and computational verification}
+We fit the model using Stan's default and preferred algorithm, NUTS or No-U-Turn sampler \citep{Stan}. We ran 4 chains, each with 1,000 warmup iterations and 500 sampling iterations, for 2,000 posterior draws, with random seed 6300. Warmup took about 8 minutes per chain. 
 
-\subsection*{2b. Estimation and Computational Verification}
-% Brief: fitting method and settings (chains, warmup, draws), evidence the
-% computation worked, remaining computational problems.
-% Stan via CmdStanPy \citep{stan}; NUTS; 4 chains x (1000 warmup + 500 draws);
-% seed 6300; non-centered parameterization (Module 19); divergences, R-hat, ESS, E-BFMI.
-TODO
+As we see in the table \ref{tab:posterior}, model 5 samples cleanly. There are no divergent transitions and no trees hitting the maximum depth, the largest $\hat R$ is 1.013, and the lowest bulk ESS, about 370, belongs to $\tau_\gamma$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+ & Mean & SD & Bulk ESS & Tail ESS & $\hat{R}$ \\
+\midrule
+$\alpha$      & $-1.989$ & 0.023 & 1,719 & 1,566 & 1.003 \\
+$\beta$       & $-0.343$ & 0.010 & 649   & 1,173 & 1.002 \\
+$\gamma$      & $-0.011$ & 0.021 & 471   & 974   & 1.005 \\
+$\tau$        & 0.206    & 0.020 & 1,079 & 1,568 & 1.008 \\
+$\tau_\beta$  & 0.062    & 0.012 & 437   & 918   & 1.007 \\
+$\tau_\gamma$ & 0.149    & 0.022 & 374   & 1,195 & 1.012 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Posterior summary of the population-level parameters of the final model.}}
+\label{tab:posterior}
+\end{table}
 
 \subsection*{2c. Posterior Predictive Checks}
-% Brief: compare predictions to data with plots/statistics; most important
-% agreements and disagreements.
-% Checks: blunder rate by family (share outside 90% interval; Model 1 = 59/135),
-% SD of per-game blunder proportion (Model 1: obs 0.090 vs rep 0.076-0.078).
-TODO
+In figure \ref{fig:ppc}, we compare the model's prediction to the data. The model uses all 135 openings in the fit (see figure \ref{fig:shrinkage}). In the posterior predictive check, we show openings with at least 50 games for readability. The model agrees in blunder rate, with only 1 out of 135 openings outside of the 90\% interval. The model also successfully captures the rating effect, 1 out of 87 opening-by-rating-band cells outside of the 90\% interval, and the color effect with all 58 opening-by-color cells inside the 90\% interval. However, the model fails to capture the spread between player-games with a difference between the observed 0.116 and replicated data ranging between 0.104 and 0.107.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.99\linewidth]{figures/ppc_final.png}
-\caption{\textbf{Posterior predictive checks.} TODO}
+\includegraphics[width=0.99\linewidth]{figures/ppc_model5.png}
+\caption{\textbf{Posterior predictive checks.} (a, b) Observed blunder rate of each opening family with at least 50 games (points), sorted from lowest to highest, with 90\% predictive intervals (bars), under complete pooling (Model 1) and the final model. (c) Standard deviation of the blunder proportion across player-games, observed and replicated.}
 \label{fig:ppc}
 \end{figure}
 
-% Optional: LOO comparison of Models 1-3 (as in Portfolio 5).
-\begin{table}[H]
+\begin{figure}[H]
 \centering
-\begin{tabular}{lcccc}
-\toprule
-Model & ELPD-LOO & SE & $p_{\text{loo}}$ & Difference from best (SE) \\
-\midrule
-TODO & & & & \\
-\bottomrule
-\end{tabular}
-\caption{PSIS-LOO comparison. Higher ELPD is better.}
-\label{tab:loo}
-\end{table}
+\includegraphics[width=0.55\linewidth]{figures/shrinkage.png}
+\caption{\textbf{Partial pooling.} On the x-axis, we show the observed blunder rate of each opening family, and on the y-axis the posterior expected rate for the same games. The size of each point indicates the number of games the model has to learn from. Larger dots, which indicate openings played more often, sit on the dashed line. The smaller dots, indicative of less popular openings, get pulled toward the overall blunder rate (dotted line), as data from more popular openings is shared with less popular openings.}
+\label{fig:shrinkage}
+\end{figure}
 
-% =====================================================================
 \section*{3. Results}
-% Brief: posterior distributions of relevant parameters/derived quantities,
-% point estimates and intervals (table or plot).
-% tau (in odds terms); most and least blunder-prone families with intervals;
-% shrinkage plot (raw vs posterior, y = x); rating effect.
-TODO
+In our model, we measure how blunder-prone each opening family is after accounting for the rating and color of the player, allowing both the effect of rating and the difference between White and Black to vary by opening. Table~\ref{tab:posterior} summarizes the population-level parameters.
 
-\begin{table}[H]
-\centering
-\begin{tabular}{lcc}
-\toprule
-Quantity & Posterior median & 95\% interval \\
-\midrule
-TODO & & \\
-\bottomrule
-\end{tabular}
-\caption{TODO}
-\label{tab:results}
-\end{table}
+Rating has by far the largest effect. In a typical opening, a player's blunder probability per live move falls from about 17\% at a rating of 1000 to about 8\% at 2000 ($\beta = -0.34$ per 369 rating points, 94\% interval $-0.36$ to $-0.33$). Openings differ only slightly in how fast blunders fall with rating ($\tau_\beta = 0.06$), so stronger players blunder less in every opening (Figures~\ref{fig:top10}b and~\ref{fig:bottom10}b).
+
+Openings differ more. For a player of average rating (1449), a typical opening has a blunder probability of 12\%, and one standard deviation of the opening effects ($\tau = 0.21$) multiplies the odds of a blunder by about 1.23. Figures~\ref{fig:top10} and~\ref{fig:bottom10} show the most and least blunder-prone openings with at least 20 games, and are meant to be read next to Table~\ref{tab:color_reference}. At average rating, the blunder probability ranges from about 20\% in the Kádas Opening (1.~h4) to about 8\% in the Nimzo-Indian Defense. The most blunder-prone openings are mostly unconventional flank openings, such as the Grob (1.~g4) and Bird's Opening (1.~f4), and gambits, which sacrifice material for faster development and attacking chances. The least blunder-prone are mostly solid, positional defenses, such as the Nimzo-Indian, the Queen's Gambit Declined and the King's Indian, along with the Ruy Lopez and the Caro-Kann.
+
+On average, color makes no difference: in a typical opening, White and Black blunder equally often ($\gamma = -0.01$, 94\% interval $-0.05$ to $0.03$). Within openings it does matter ($\tau_\gamma = 0.15$), although with fewer than 150 games in most of these openings, most opening-specific differences are uncertain (Table~\ref{tab:color_reference}). Among the most blunder-prone openings, White blunders more in most of them, but the evidence is clear only for the Grob ($+2.5$ percentage points, 90\% interval $+0.2$ to $+4.8$) and the Englund Gambit Declined ($+2.9$, $+1.0$ to $+5.0$). The King's Gambit Accepted (1.~e4 e5 2.~f4 exf4) is the clearest exception: Black, who has taken the pawn and must defend precisely to keep it, blunders 2.7 points more than White ($-4.2$ to $-1.2$). Among the least blunder-prone openings, the color gaps are small and mostly indistinguishable from zero; the Queen's Gambit Declined, where Black blunders 1.3 points more, and the King's Indian Defense, where White blunders 1.2 points more, are the exceptions. Among the more popular openings (Figure~\ref{fig:color}), the largest gaps are in the King's Gambit Accepted, the Queen's Gambit Accepted and the Philidor Defense, where Black blunders 2 to 3 points more than White, and the Van't Kruijs Opening (1.~e3), where White blunders about 2.5 points more.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\linewidth]{figures/shrinkage.png}
-\caption{\textbf{Partial pooling.} TODO}
-\label{fig:shrinkage}
+\includegraphics[width=0.99\linewidth]{figures/top10_openings_model5.png}
+\caption{\textbf{Most blunder-prone openings} with at least 20 games, averaged over the two colors. (a) Posterior distribution of the blunder probability for a player of average rating; gray band: typical opening (90\% interval). (b) Posterior median blunder probability across ratings.}
+\label{fig:top10}
 \end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.99\linewidth]{figures/bottom10_openings_model5.png}
+\caption{\textbf{Least blunder-prone openings} with at least 20 games, averaged over the two colors.(a) Posterior distribution of the blunder probability for a player of average rating; gray band: typical opening (90\% interval). (b) Posterior median blunder probability across ratings.}
+\label{fig:bottom10}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrccc}
+\toprule
+Opening family & Games & White & Black & White $-$ Black (points) \\
+\midrule
+\multicolumn{5}{l}{\textit{Most blunder-prone}} \\
+Kadas Opening & 35 & 20.2\% & 19.3\% & $+1.0$ [$-1.9$, $+4.2$] \\
+Grob Opening & 51 & 17.7\% & 15.3\% & $+2.5$ [$+0.2$, $+4.8$] \\
+King's Gambit Declined & 86 & 16.2\% & 15.2\% & $+1.0$ [$-1.0$, $+3.0$] \\
+Gedult's Opening & 20 & 16.0\% & 14.2\% & $+1.8$ [$-0.9$, $+4.6$] \\
+Elephant Gambit & 74 & 14.5\% & 14.1\% & $+0.3$ [$-1.5$, $+2.2$] \\
+King's Gambit Accepted & 160 & 12.6\% & 15.2\% & $-2.7$ [$-4.2$, $-1.2$] \\
+Vienna Game & 326 & 13.2\% & 13.6\% & $-0.4$ [$-1.5$, $+0.6$] \\
+Bird Opening & 114 & 13.9\% & 12.5\% & $+1.4$ [$-0.2$, $+3.0$] \\
+Englund Gambit Declined & 65 & 14.7\% & 11.8\% & $+2.9$ [$+1.0$, $+5.0$] \\
+Saragossa Opening & 39 & 13.5\% & 12.6\% & $+0.9$ [$-1.3$, $+3.1$] \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Least blunder-prone}} \\
+Nimzo-Indian Defense & 71 & 8.1\% & 8.7\% & $-0.5$ [$-1.9$, $+0.8$] \\
+Old Indian Defense & 55 & 9.1\% & 9.3\% & $-0.2$ [$-1.8$, $+1.3$] \\
+Grünfeld Defense & 39 & 8.6\% & 9.8\% & $-1.2$ [$-2.9$, $+0.4$] \\
+Semi-Slav Defense & 80 & 9.6\% & 9.0\% & $+0.6$ [$-0.8$, $+2.0$] \\
+King's Indian Defense & 145 & 10.0\% & 8.8\% & $+1.2$ [$+0.1$, $+2.3$] \\
+King's Indian Attack & 64 & 9.7\% & 9.1\% & $+0.6$ [$-0.8$, $+2.0$] \\
+Ruy Lopez & 553 & 9.4\% & 9.6\% & $-0.2$ [$-0.9$, $+0.5$] \\
+Queen's Gambit Declined & 580 & 9.0\% & 10.3\% & $-1.3$ [$-2.0$, $-0.7$] \\
+Rapport-Jobava System & 53 & 9.3\% & 10.4\% & $-1.1$ [$-2.6$, $+0.5$] \\
+Caro-Kann Defense & 818 & 10.1\% & 9.8\% & $+0.3$ [$-0.3$, $+0.9$] \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Blunder probability by color for a player rated 1500.} Posterior median probability that a live move is a blunder, in the ten most and least blunder-prone opening families (at least 20 games). Last column: difference between White and Black in percentage points, with its 90\% interval. Positive values mean White blunders more.}
+\label{tab:color_reference}
+\end{table}
 
 % =====================================================================
 \section*{4. Discussion}
@@ -185,7 +224,7 @@ TODO & & \\
 % question; limitations drawing on data, assumptions, and checks.
 % Limitations: selection beyond rating; family names are a taxonomy (catch-alls);
 % analyzed-games selection (~9%); both players pooled; win-prob curve calibrated on
-% strong players; single month; sensitivity (blunder threshold, live-move cutoff);
+% strong players; single month; sensitivity (blunder threshold, live cutoff);
 % 3+0 replication. Practical takeaway phrased as "consistent with".
 TODO
 
