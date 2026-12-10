@@ -1,13 +1,12 @@
-// Model 5: Model 4 plus an opening-specific color effect.
+// Model 4: Model 3 plus an opening-specific rating slope and color effect.
 //   y_g ~ Binomial(n_g, p_g)
 //   logit(p_g) = theta[family_g] + beta_fam[family_g] * rating_g + gamma_fam[family_g] * color_g
 //   theta_j ~ Normal(alpha, tau)              family log-odds, average rating, averaged over colors (centered)
 //   beta_fam_j ~ Normal(beta, tau_beta)       family rating slope (non-centered)
 //   gamma_fam_j ~ Normal(gamma, tau_gamma)    family color effect: White minus Black log-odds (non-centered)
-// color_g = +1/2 for White, -1/2 for Black, so theta_j keeps its Model 4 meaning
+// color_g = +1/2 for White, -1/2 for Black, so theta_j keeps its Model 3 meaning
 // and gamma_fam_j is the difference in log-odds between the two sides.
 // Like the slopes, a family's color effect is hard to estimate, so it is non-centered.
-// No log_lik: we do not compare Model 5 by LOO.
 data {
   int<lower=1> G;                          // number of player-games (two per game, one per player)
   int<lower=1> J;                          // number of opening families

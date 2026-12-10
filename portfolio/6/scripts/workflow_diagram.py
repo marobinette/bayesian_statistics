@@ -19,11 +19,11 @@ GREEN, YELLOW, PINK, BLUE, ORANGE, GRAY = '#ccf5cc', '#ffff99', '#f5b8f5', '#c6f
 
 COL_X = [0.9, 3.3, 5.7, 8.1, 10.75]          # column centers
 COL_W = [2.0, 2.2, 2.2, 2.2, 2.7]            # column widths
-ROW_Y = [8.4, 6.6, 4.8, 3.0, 1.2]            # row centers
+ROW_Y = [8.2, 6.4, 4.6, 2.8]            # row centers
 BOX_H = 1.2
 
-fig, ax = plt.subplots(figsize=(12.5, 9.4))
-ax.set(xlim=(-0.3, 12.3), ylim=(-0.4, 10.0))
+fig, ax = plt.subplots(figsize=(12.5, 7.9))
+ax.set(xlim=(-0.3, 12.3), ylim=(1.4, 10.0))
 ax.axis('off')
 
 
@@ -73,27 +73,19 @@ box(0, 2, 'Model 3:\nsame model,\ncentered', BLUE)
 box(1, 2, '—\n(same priors\nas Model 2)', GRAY, fontsize=7.8)
 box(2, 2, 'Computation improved\nESS of α ≈ 3,300,\nwarmup 4× faster,\nsame posterior', YELLOW)
 box(3, 2, 'Posterior predictive check:\n1 of 135 families outside;\nper-game spread too small\n(blunders cluster in games)', YELLOW)
-box(4, 2, 'Relationship to scientific goals:\nquestion is "given rating," but\none slope for all openings is\nassumed → Enrich/expand the\nmodel (a slope per opening)', ORANGE, fontsize=7.8)
+box(4, 2, 'Relationship to scientific goals:\nquestion is "given rating and\ncolor," but one slope, no color\n→ Enrich/expand the model\n(slope and color per opening)', ORANGE, fontsize=7.8)
 right_arrows(2)
 
-# Model 4: opening-specific rating slopes
-box(0, 3, 'Model 4:\nopening-specific\nrating slopes', BLUE)
-box(1, 3, 'Half-normal priors\non $\\tau_\\beta$ compared\n→ Normal⁺(0, 0.25)\nprovisionally accepted', YELLOW)
-box(2, 3, 'Model converges\n(no divergences,\n$\\hat{R}$ ≤ 1.011, ESS ≥ 500)', YELLOW)
-box(3, 3, 'Rating check: 1 of 87 cells\noutside (was 8); LOO favors\nModel 4. Color check: 14 of\n58 family × color cells outside', PINK, fontsize=7.8)
-box(4, 3, 'Fit to data is problematic\n→ Modify the model:\nEnrich/expand the model\n(a color effect per opening)', PINK)
+# Model 4: opening-specific rating slopes and color effects
+box(0, 3, 'Model 4 (final):\nopening-specific\nrating slopes and\ncolor effects', BLUE, bold=True)
+box(1, 3, 'Half-normal priors on\n$\\tau_\\beta$ and $\\tau_\\gamma$ compared\n→ Normal⁺(0, 0.25)\nprovisionally accepted', YELLOW)
+box(2, 3, 'Model converges\n(no divergences,\n$\\hat{R}$ ≤ 1.013, ESS ≥ 370)', YELLOW)
+box(3, 3, 'Posterior predictive check:\n1 of 87 family × rating cells\noutside (was 8); 0 of 58\nfamily × color cells outside', YELLOW, fontsize=7.8)
+box(4, 3, 'Model is provisionally\naccepted → Using the model:\nP(blunder | opening,\nrating, color)', ORANGE)
 right_arrows(3)
 
-# Model 5: opening-specific color effects
-box(0, 4, 'Model 5 (final):\nopening-specific\ncolor effects', BLUE, bold=True)
-box(1, 4, 'Half-normal priors\non $\\tau_\\gamma$ compared\n→ Normal⁺(0, 0.25)\nprovisionally accepted', YELLOW)
-box(2, 4, 'Model converges\n(no divergences,\n$\\hat{R}$ ≤ 1.013, ESS ≥ 370)', YELLOW)
-box(3, 4, 'Posterior predictive check:\n0 of 58 family × color cells\noutside (was 14); other\nchecks unchanged', YELLOW)
-box(4, 4, 'Model is provisionally\naccepted → Using the model:\nP(blunder | opening,\nrating, color)', ORANGE)
-right_arrows(4)
-
 # Arrows from each decision to the next model ("Modify the model" loops)
-for r in range(4):
+for r in range(3):
     x_dec = COL_X[4]
     y_top = ROW_Y[r] - BOX_H / 2
     y_mid = (ROW_Y[r] + ROW_Y[r + 1]) / 2
@@ -106,9 +98,9 @@ legend = [(GREEN, 'Starting point'), (BLUE, 'Model version'), (YELLOW, 'Provisio
           (PINK, 'Problem found'), (ORANGE, 'Driven by the scientific question'), (GRAY, 'Step not needed')]
 legend_x = [-0.1, 1.55, 3.3, 6.35, 8.15, 10.65]   # spaced by label length
 for x, (color, label) in zip(legend_x, legend):
-    ax.add_patch(FancyBboxPatch((x, -0.3), 0.3, 0.22, boxstyle='round,pad=0.01', facecolor=color,
+    ax.add_patch(FancyBboxPatch((x, 1.5), 0.3, 0.22, boxstyle='round,pad=0.01', facecolor=color,
                                 edgecolor='black', linewidth=0.6))
-    ax.text(x + 0.4, -0.19, label, va='center', fontsize=7.8)
+    ax.text(x + 0.4, 1.61, label, va='center', fontsize=7.8)
 
 plt.tight_layout()
 plt.savefig(FIGURES / 'workflow.png', dpi=300, bbox_inches='tight')
